@@ -10216,7 +10216,10 @@ function omrRead(G,Y,pre){
  const ans=ad.map(ds=>{const r=pick(ds,'','*');return typeof r==='number'?String.fromCharCode(65+r):r});
  const kl=kd.map((k,i)=>{const t=pick(k.t,'','*'),u=pick(k.u,'','*');if(t===''&&u==='')return'';if(t==='*'||u==='*')return'*';const v=(t===''?0:t)*10+(u===''?0:u);return v>(Y.kl[i].p)?'*':v});
  const unc=ad.map(ds=>{const o=[...ds].sort((a,b)=>b-a);return o[0]>=thr&&o[0]<thr+0.12});
- if(pre?.noThumb)return{no,book,ans,unc,thr,base,nd};
+ const nmc=(pre?.nm||!pre?.noThumb)?(()=>{try{const k=1.6,x0=58,y0=96,W=Math.round(584*k),Hh=Math.round(134*k),cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const g=cv.getContext('2d'),im=g.createImageData(W,Hh);
+  for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){const [sx,sy]=H(x0+x/k,y0+y/k),ix=Math.round(sx),iy=Math.round(sy),v=(ix>=0&&iy>=0&&ix<G.w&&iy<G.h)?G.a[iy*G.w+ix]:255,j=(y*W+x)*4;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255}
+  g.putImageData(im,0,0);const u=cv.toDataURL('image/jpeg',0.6);cv.width=0;return u}catch(_){return''}})():'';
+ if(pre?.noThumb)return{no,book,ans,unc,thr,base,nd,...(nmc?{nm:nmc}:{})};
  // küçük önizleme
  const tw=350,th=470,tv=document.createElement('canvas');tv.width=tw;tv.height=th;const tg=tv.getContext('2d'),im=tg.createImageData(tw,th);
  for(let y=0;y<th;y++)for(let x=0;x<tw;x++){const [sx,sy]=H(x*2,y*2),ix=Math.round(sx),iy=Math.round(sy),v=(ix>=0&&iy>=0&&ix<G.w&&iy<G.h)?G.a[iy*G.w+ix]:255,j=(y*tw+x)*4;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255}
@@ -10226,7 +10229,7 @@ function omrRead(G,Y,pre){
  nd.forEach((ds,c)=>ds.forEach((d,o)=>{if(d>=thr)mark(...Y.num[c][o],Y.r1,digits[c]==='?'?'#d33':'#1f6feb')}));
  bd.forEach((d,o)=>{if(d>=thr)mark(...Y.book[o],Y.r1,'#1f6feb')});
  kd.forEach((k,i)=>{k.t.forEach((d,o)=>{if(d>=thr)mark(...Y.kl[i].t[o],Y.kl[i].r,kl[i]==='*'?'#d33':'#8250df')});k.u.forEach((d,o)=>{if(d>=thr)mark(...Y.kl[i].u[o],Y.kl[i].r,kl[i]==='*'?'#d33':'#8250df')})});
- return{no,book,ans,unc,kl,thumb:tv.toDataURL('image/jpeg',0.72),thr,base};
+ return{no,book,ans,unc,kl,thumb:tv.toDataURL('image/jpeg',0.72),thr,base,...(nmc?{nm:nmc}:{})};
 }
 
 /* arka yüz: klasik cevap alanı ve puan baloncukları */
@@ -10257,7 +10260,7 @@ function omrReadBack(G,L,pre){
   g.putImageData(im,0,0);return cv.toDataURL('image/jpeg',0.72)})}
  return{back:true,kl,crops};
 }
-function omrScan(G,Y,L,noThumb,crops){const S2=shrink(G,1400),bl=omrBlobs(S2);if(L){const b=omrReadBack(G,L,{S2,bl,crops});if(b)return b}return omrRead(G,Y,{S2,bl,noThumb})}
+function omrScan(G,Y,L,noThumb,crops,nm){const S2=shrink(G,1400),bl=omrBlobs(S2);if(L){const b=omrReadBack(G,L,{S2,bl,crops});if(b)return b}return omrRead(G,Y,{S2,bl,noThumb,nm})}
 </script>
 <script>
 {
@@ -10287,7 +10290,7 @@ window.addEventListener('focus',()=>setTimeout(camBack,300));
 $('#attb').onclick=()=>$('#attf').click();
 function show(html,ok){const c=$('#card');c.innerHTML=html;c.className='show '+(ok?'ok':'bad')}
 function esc(t){return String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
-function front(r,force){const a=r.ans.map(x=>x||'-').join('');const row={no:r.no,b:r.book||'A',a,k:L?null:[]};R.push(row);saveR();const s=score(row),bad=force||!r.no||/[?*]/.test(r.no)||a.includes('*');
+function front(r,force){const a=r.ans.map(x=>x||'-').join('');let nm='';try{const q=lastG&&omrRead(lastG,Y,{noThumb:true,nm:true});nm=q?.nm||''}catch(_){}const row={no:r.no,b:r.book||'A',a,k:L?null:[],...(nm?{n:nm}:{})};R.push(row);saveR();const s=score(row),bad=force||!r.no||/[?*]/.test(r.no)||a.includes('*');
  mode=L?'back':'front';beep(!bad);say((bad?'Kontrol edin. ':'')+(L?`Test ${spk(s.t)} puan. Arka yüzü çevirin.`:`Toplam ${spk(s.tot)} puan.`));show(`<div class="sm">${R.length}. kağıt · ${row.b} kitapçığı${bad?' · <span class="err">kontrol edin</span>':''}</div><div class="big">${esc(r.no||'numara yok')}</div><div>Test ${f2(s.t)} puan${L?' · <b>şimdi arka yüzü gösterin</b>':''}</div>`,!bad);ui()}
 function back(r,force){const row=[...R].reverse().find(z=>z.k===null);if(!row){show('<div class="big">Önce ön yüz</div><div class="sm">Bu arka yüzün ön yüzü okunmadı.</div>',false);beep(false);say('Önce ön yüzü okutun.');return}
  row.k=r.kl;try{let GF=bestG||lastG;try{const c2=document.createElement('canvas');c2.width=v.videoWidth;c2.height=v.videoHeight;c2.getContext('2d').drawImage(v,0,0);const GH=grayOf(c2);c2.width=0;if(shp(GH)*0.8>(bestS||shp(GF)))GF=GH}catch(_){}let rb=GF&&omrReadBack(GF,L,{crops:true});if(!(rb&&rb.crops)&&GF!==lastG)rb=omrReadBack(lastG,L,{crops:true});if(rb&&rb.crops)row.c=rb.crops}catch(_){}saveR();mode='front';const s=score(row),pend=r.kl.filter(x=>x==='').length,bad=force||r.kl.includes('*')||(pend>0&&!row.c);beep(!bad);
@@ -10325,7 +10328,7 @@ $('#go').onclick=async()=>{$('#err').textContent='';try{if(!navigator.mediaDevic
  catch(e){const n=e.name||'',m={NotAllowedError:'Kamera izni verilmedi. Adres çubuğundaki kilit / aA simgesinden bu site için Kamera: İzin ver seçin, sayfayı yenileyin. iPhone: Ayarlar › Safari › Kamera › Sor/İzin ver.',NoAPI:'Bu tarayıcı kamerayı vermiyor. Linki bir uygulamanın içinden değil, Safari (iPhone) veya Chrome (Android) ile açın.',NotReadableError:'Kamera başka bir uygulamada açık. Diğer kamera uygulamalarını kapatıp yeniden deneyin.',NotFoundError:'Kamera bulunamadı.'};$('#err').textContent=location.protocol!=='https:'&&location.hostname!=='localhost'?'Kamera yalnız https adresinde açılır.':(m[n]||'Kamera açılamadı: '+(e.message||n))+' ('+n+')'}};
 $('#undo').onclick=()=>{if(!R.length)return;const r=R[R.length-1];if(r.k&&r.k.length&&L){r.k=null;delete r.c;mode='back'}else{R.pop();mode='front'}saveR();lock='';acc=null;show('<div class="sm">Son okuma geri alındı.</div>',true);ui()};
 $('#newx').onclick=()=>{try{localStorage.removeItem('omrscan-pkg')}catch(_){}setPkg(null);show('<div class="sm">Yeni sınavın karekodunu gösterin.</div>',true)};
-const outTxt=()=>JSON.stringify({v:1,x:PK?.x,t:PK?.t,r:R.map(r=>[r.no,r.b,r.a,r.k||[],r.c||[]]),...(ATT.length?{att:ATT}:{})});
+const outTxt=()=>JSON.stringify({v:1,x:PK?.x,t:PK?.t,r:R.map(r=>[r.no,r.b,r.a,r.k||[],r.c||[],r.n||'']),...(ATT.length?{att:ATT}:{})});
 function list(){if(!PK){$('#tbl').innerHTML='<p class="mut">Önce sınav karekodunu okutun.</p>'}else $('#tbl').innerHTML=`<table><thead><tr><th>#</th><th>Numara</th><th>Kit.</th><th class="n">Test</th><th class="n">Klasik</th><th class="n">Toplam</th></tr></thead><tbody>${R.map((r,i)=>{const s=score(r);return`<tr><td>${i+1}</td><td>${esc(r.no||'—')}</td><td>${r.b}</td><td class="n">${f2(s.t)}</td><td class="n">${r.k===null?'<span class="err">bekliyor</span>':(r.k.includes('')?'Claude':f2(s.kl))}</td><td class="n"><b>${f2(s.tot)}</b></td></tr>`}).join('')}</tbody></table>`;
  $('#out').value=outTxt();$('#list').classList.add('show')}
 $('#res').onclick=list;$('#back').onclick=()=>$('#list').classList.remove('show');
