@@ -38,7 +38,7 @@ textarea{width:100%;min-height:120px;background:#0d1117;color:var(--ink);border:
   <div id="card" role="status" aria-live="polite"></div>
   <div id="start"><div><h1 style="font-size:28px;margin:0 0 8px">Optik tarayıcı</h1><p>Kamerayı açın ve önce ders arşivindeki <b>Canlı tarayıcı</b> karekodunu gösterin. Sonra kağıtları tek tek kameranın önüne koyun; fotoğraf çekmeyin, birkaç kareyi karşılaştırıp emin olunca kendisi okur. Okuyunca tiz bip, okuyamazsa kalın ses verir; ön ve arka yüzden sonra toplam notu sesli söyler. Telefonun sesini açın. Görüntü kaydedilmez.</p><button class="pri" id="go">Kamerayı aç</button><p id="err" class="err"></p></div></div>
  </div>
- <footer><button id="undo">Son okumayı geri al</button><button id="res">Sonuçlar</button><button id="newx">Başka sınav</button></footer>
+ <footer><button id="attb">İmza listesi</button><input type="file" id="attf" accept="image/*" capture="environment" hidden><button id="undo">Son okumayı geri al</button><button id="res">Sonuçlar</button><button id="newx">Başka sınav</button></footer>
 </div>
 <div id="list"><h2 style="margin-top:0">Sonuçlar</h2><div id="tbl"></div>
  <p class="mut">Gönder ile dosyayı kendinize (e-posta, WhatsApp, Drive) yollayın ya da metni kopyalayın; ders arşivinde Optik okuma → Canlı tarayıcının sonuçlarını aktar bölümüne verin.</p>
@@ -10267,13 +10267,24 @@ const key=()=>'omrscan-'+(PK?.x||'');
 const load=()=>{try{PK=JSON.parse(localStorage.getItem('omrscan-pkg')||'null')}catch(_){PK=null}setPkg(PK)};
 function setPkg(p){PK=p;if(!p){Y=L=null;R=[];ui();return}
  Y=omrLayout(p.n,p.o);L=p.k&&p.k.length?backLayout(p.k.map(([pt,subs],i)=>({n:p.n+i+1,p:pt,subs:subs.map(x=>['',x])}))):null;
- try{localStorage.setItem('omrscan-pkg',JSON.stringify(p));R=JSON.parse(localStorage.getItem(key())||'[]')}catch(_){R=[]}mode='front';ui()}
+ try{localStorage.setItem('omrscan-pkg',JSON.stringify(p));R=JSON.parse(localStorage.getItem(key())||'[]')}catch(_){R=[]}try{ATT=JSON.parse(localStorage.getItem(key()+'-att')||'[]')}catch(_){ATT=[]}mode='front';ui();if(!ATT.length)setTimeout(attAsk,1400)}
 const saveR=()=>{try{localStorage.setItem(key(),JSON.stringify(R))}catch(_){show('<div class="big">Hafıza doldu</div><div class="sm">Sonuçları şimdi gönderin; cevap görüntüleri çok yer tutuyor.</div>',false)}};
 function score(r){const b=PK[r.b==='B'?'B':'A'];let t=0;for(let i=0;i<PK.n;i++){const k=b[0][i];if(k&&k!=='-'&&r.a[i]===k)t+=b[1][i]||0}const kl=(r.k||[]).reduce((a,x)=>a+(typeof x==='number'?x:0),0);return{t,kl,tot:t+kl}}
 const f2=n=>(Math.round(n*100)/100).toLocaleString('tr-TR');
-function ui(){$('#ttl').textContent=PK?PK.t:'Optik tarayıcı';$('#cnt').textContent=PK?`${R.length} kağıt`:'';
+function ui(){const ab=$('#attb');if(ab){ab.textContent=ATT.length?`İmza listesi ✓ ${ATT.length}`:'İmza listesi';ab.style.display=PK?'':'none'}$('#ttl').textContent=PK?PK.t:'Optik tarayıcı';$('#cnt').textContent=PK?`${R.length} kağıt`:'';
  $('#hint').textContent=!stream?'':!PK?'Ders arşivindeki karekodu gösterin':mode==='back'?'Kağıdı çevirin: arka yüz (klasik puanlar)':'Ön yüzü (optik form) çerçeveye getirin';}
 function beep(ok){try{navigator.vibrate?.(ok?120:[60,60,60])}catch(_){}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?1320:330;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(ok?.12:.3))}catch(_){}}
+let ATT=[],attWait=false;
+function attAsk(){if(!PK||ATT.length)return;attWait=true;show(`<div class="big">1. adım: imza listesi</div><div class="sm">İmzalı yoklama tutanağının fotoğrafını çekin. Sonuçlarla birlikte gönderilir; kimin sınava girdiğini uygulama çıkarır.</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="pri" data-att="cam">📷 İmza listesini çek</button><button data-att="skip">Atla</button></div>`,true)}
+function attDone(){attWait=false;show(`<div class="sm">İmza listesi alındı (${ATT.length} sayfa)</div><div class="big">Kağıtlara geçin</div><div style="display:flex;gap:8px;margin-top:10px"><button data-att="cam">Bir sayfa daha</button></div>`,true);say('İmza listesi alındı. Kağıtları göstermeye başlayın.');ui()}
+function camBack(){try{const t=stream&&stream.getVideoTracks()[0];if(stream&&(!t||t.readyState!=='live')){stream=null;$('#go').click()}else if(stream)v.play().catch(()=>{})}catch(_){}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-att]');if(!b)return;if(b.dataset.att==='cam')$('#attf').click();else{attWait=false;$('#card').className='';ui()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='attf')return;const fs=[...e.target.files];e.target.value='';
+ for(const f of fs){try{const bm=await createImageBitmap(f);const k=Math.min(1,1800/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);ATT.push(c.toDataURL('image/jpeg',0.8));c.width=0}catch(err){show('<div class="big">Fotoğraf alınamadı</div><div class="sm">'+esc(err.message||err)+'</div>',false)}}
+ try{localStorage.setItem(key()+'-att',JSON.stringify(ATT))}catch(_){show('<div class="big">Hafıza doldu</div><div class="sm">İmza listesi kaydedilemedi.</div>',false)}
+ if(ATT.length)attDone();setTimeout(camBack,300)});
+window.addEventListener('focus',()=>setTimeout(camBack,300));
+$('#attb').onclick=()=>$('#attf').click();
 function show(html,ok){const c=$('#card');c.innerHTML=html;c.className='show '+(ok?'ok':'bad')}
 function esc(t){return String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function front(r,force){const a=r.ans.map(x=>x||'-').join('');const row={no:r.no,b:r.book||'A',a,k:L?null:[]};R.push(row);saveR();const s=score(row),bad=force||!r.no||/[?*]/.test(r.no)||a.includes('*');
@@ -10295,10 +10306,10 @@ function accRes(){const n=acc.n;if(acc.k==='F'){let no=acc.r.no;if(acc.nd){const
   const book=maj(acc.bk)[0]||'',ans=acc.av.map(m=>{const[v,c]=maj(m);return v==null?'':v}),ansOk=acc.av.every(m=>maj(m)[1]>=Math.ceil(n*0.6));
   return{r:{no,book,ans},ok:!!no&&!/[?*]/.test(no)&&n>=3&&ansOk}}
  const kl=acc.kv.map(m=>{const[v]=maj(m);return v===''||v==='*'?v:Number(v)}),ok=n>=5&&!kl.includes('*')&&acc.kv.every(m=>maj(m)[1]>=Math.ceil(n*0.6));return{r:{back:true,kl},ok}}
-function tick(){if(!stream)return;if(busy||v.readyState<2){requestAnimationFrame(tick);return}busy=true;
+function tick(){if(!stream){window.__tk=0;return}if(busy||attWait||v.readyState<2){requestAnimationFrame(tick);return}busy=true;
  setTimeout(()=>{try{const vw=v.videoWidth,vh=v.videoHeight,k=Math.min(1,1600/Math.max(vw,vh));cv.width=Math.round(vw*k);cv.height=Math.round(vh*k);cx.drawImage(v,0,0,cv.width,cv.height);
   if(!PK){const id=cx.getImageData(0,0,cv.width,cv.height),q=jsQR(id.data,id.width,id.height,{inversionAttempts:'dontInvert'});
-   if(q){try{const txt=new TextDecoder().decode(new Uint8Array(q.binaryData));const p=JSON.parse(txt);if(p&&p.v===1&&p.A){setPkg(p);beep(true);say('Sınav yüklendi');show(`<div class="sm">Sınav yüklendi</div><div class="big">${esc(p.t)}</div><div class="sm">${p.n} test${p.k.length?' · '+p.k.length+' klasik':''}</div>`,true)}}catch(_){}}}
+   if(q){try{let txt=new TextDecoder().decode(new Uint8Array(q.binaryData));const hm=txt.match(/[#&]p=([^&]+)/);if(hm){const b=atob(hm[1].replace(/-/g,'+').replace(/_/g,'/'));txt=new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}const p=JSON.parse(txt);if(p&&p.v===1&&p.A){setPkg(p);beep(true);say('Sınav yüklendi');show(`<div class="sm">Sınav yüklendi</div><div class="big">${esc(p.t)}</div><div class="sm">${p.n} test${p.k.length?' · '+p.k.length+' klasik':''}</div>`,true)}}catch(_){}}}
   else{const G0=grayOf(cv);lastG=G0;let r=omrScan(G0,Y,L,true);if(r&&!r.back&&r.ans.filter(x=>x==='*').length>PK.n/2)r=null;$('#guide').classList.toggle('hit',!!r);
    if(!r){if(!goneAt)goneAt=Date.now();if(Date.now()-goneAt>700){lock='';acc=null;fails=0}}
    else{goneAt=0;const kd=r.back?'B':'F';
@@ -10310,11 +10321,11 @@ function tick(){if(!stream)return;if(busy||v.readyState<2){requestAnimationFrame
       else{acc=null;beep(false);say('Okunamadı. Kağıdı düz ve sabit tutun.');show('<div class="big">Okunamadı</div><div class="sm">Kağıdı düz tutun, gölge ve parlama olmasın. Yeniden deneniyor…</div>',false)}}
      else $('#prog').style.width=Math.min(100,acc.n/(acc.k==='B'?5:3)*100)+'%'}}}
  }catch(e){console.error(e)}busy=false;requestAnimationFrame(tick)},PK?90:60)}
-$('#go').onclick=async()=>{$('#err').textContent='';try{if(!navigator.mediaDevices?.getUserMedia)throw{name:'NoAPI'};try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e1){if(e1.name==='NotAllowedError'||e1.name==='SecurityError')throw e1;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}v.srcObject=stream;await v.play();try{const tr=stream.getVideoTracks()[0],cp=tr.getCapabilities?.()||{},adv=[];if((cp.focusMode||[]).includes('continuous'))adv.push({focusMode:'continuous'});if((cp.exposureMode||[]).includes('continuous'))adv.push({exposureMode:'continuous'});if((cp.whiteBalanceMode||[]).includes('continuous'))adv.push({whiteBalanceMode:'continuous'});if(adv.length)await tr.applyConstraints({advanced:adv})}catch(_){}try{const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}catch(_){}$('#start').style.display='none';try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(_){}ui();tick()}
+$('#go').onclick=async()=>{$('#err').textContent='';try{if(!navigator.mediaDevices?.getUserMedia)throw{name:'NoAPI'};try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e1){if(e1.name==='NotAllowedError'||e1.name==='SecurityError')throw e1;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}v.srcObject=stream;await v.play();try{const tr=stream.getVideoTracks()[0],cp=tr.getCapabilities?.()||{},adv=[];if((cp.focusMode||[]).includes('continuous'))adv.push({focusMode:'continuous'});if((cp.exposureMode||[]).includes('continuous'))adv.push({exposureMode:'continuous'});if((cp.whiteBalanceMode||[]).includes('continuous'))adv.push({whiteBalanceMode:'continuous'});if(adv.length)await tr.applyConstraints({advanced:adv})}catch(_){}try{const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}catch(_){}$('#start').style.display='none';try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(_){}ui();if(!window.__tk){window.__tk=1;tick()}}
  catch(e){const n=e.name||'',m={NotAllowedError:'Kamera izni verilmedi. Adres çubuğundaki kilit / aA simgesinden bu site için Kamera: İzin ver seçin, sayfayı yenileyin. iPhone: Ayarlar › Safari › Kamera › Sor/İzin ver.',NoAPI:'Bu tarayıcı kamerayı vermiyor. Linki bir uygulamanın içinden değil, Safari (iPhone) veya Chrome (Android) ile açın.',NotReadableError:'Kamera başka bir uygulamada açık. Diğer kamera uygulamalarını kapatıp yeniden deneyin.',NotFoundError:'Kamera bulunamadı.'};$('#err').textContent=location.protocol!=='https:'&&location.hostname!=='localhost'?'Kamera yalnız https adresinde açılır.':(m[n]||'Kamera açılamadı: '+(e.message||n))+' ('+n+')'}};
 $('#undo').onclick=()=>{if(!R.length)return;const r=R[R.length-1];if(r.k&&r.k.length&&L){r.k=null;delete r.c;mode='back'}else{R.pop();mode='front'}saveR();lock='';acc=null;show('<div class="sm">Son okuma geri alındı.</div>',true);ui()};
 $('#newx').onclick=()=>{try{localStorage.removeItem('omrscan-pkg')}catch(_){}setPkg(null);show('<div class="sm">Yeni sınavın karekodunu gösterin.</div>',true)};
-const outTxt=()=>JSON.stringify({v:1,x:PK?.x,t:PK?.t,r:R.map(r=>[r.no,r.b,r.a,r.k||[],r.c||[]])});
+const outTxt=()=>JSON.stringify({v:1,x:PK?.x,t:PK?.t,r:R.map(r=>[r.no,r.b,r.a,r.k||[],r.c||[]]),...(ATT.length?{att:ATT}:{})});
 function list(){if(!PK){$('#tbl').innerHTML='<p class="mut">Önce sınav karekodunu okutun.</p>'}else $('#tbl').innerHTML=`<table><thead><tr><th>#</th><th>Numara</th><th>Kit.</th><th class="n">Test</th><th class="n">Klasik</th><th class="n">Toplam</th></tr></thead><tbody>${R.map((r,i)=>{const s=score(r);return`<tr><td>${i+1}</td><td>${esc(r.no||'—')}</td><td>${r.b}</td><td class="n">${f2(s.t)}</td><td class="n">${r.k===null?'<span class="err">bekliyor</span>':(r.k.includes('')?'Claude':f2(s.kl))}</td><td class="n"><b>${f2(s.tot)}</b></td></tr>`}).join('')}</tbody></table>`;
  $('#out').value=outTxt();$('#list').classList.add('show')}
 $('#res').onclick=list;$('#back').onclick=()=>$('#list').classList.remove('show');
@@ -10322,7 +10333,11 @@ $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(outTxt());$
 const fname=()=>`optik_${(PK?.t||'sonuc').replace(/\s+/g,'_')}_${new Date().toLocaleDateString('tr-TR').replace(/\./g,'-')}.json`;
 $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([outTxt()],{type:'application/json'}));a.download=fname();a.click()};
 $('#share').onclick=async()=>{const f=new File([outTxt()],fname(),{type:'application/json'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],title:fname()});else if(navigator.share)await navigator.share({text:outTxt()});else $('#dl').click()}catch(_){}};
-$('#clr').onclick=()=>{if($('#clr').dataset.k!=='1'){$('#clr').dataset.k='1';$('#clr').textContent='Emin misiniz? Tekrar dokunun';return}R=[];saveR();$('#clr').dataset.k='';$('#clr').textContent='Bu sınavın sonuçlarını sil';list();ui()};
+$('#clr').onclick=()=>{if($('#clr').dataset.k!=='1'){$('#clr').dataset.k='1';$('#clr').textContent='Emin misiniz? Tekrar dokunun';return}R=[];saveR();ATT=[];try{localStorage.removeItem(key()+'-att')}catch(_){}$('#clr').dataset.k='';$('#clr').textContent='Bu sınavın sonuçlarını sil';list();ui()};
 load();
+{const hp=(location.hash.match(/[#&]p=([^&]+)/)||[])[1];
+ if(hp){try{const b=atob(hp.replace(/-/g,'+').replace(/_/g,'/')),j=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));if(j&&j.v===1&&j.x){setPkg(j);history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>{$('#go').click();setTimeout(()=>{if(ac&&ac.state==='suspended')$('#hint').textContent='Ses için ekrana bir kez dokunun'},800)},60)}}catch(e){console.error(e)}}
+ const unlock=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch(_){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(_){}if($('#hint').textContent.startsWith('Ses için'))$('#hint').textContent=''};
+ document.addEventListener('pointerdown',unlock,{once:true,capture:true})}
 }
 </script></body></html>
